@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>United Airlines - Seat Auction</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #002244; /* United Blue */
+            --secondary: #005DAA; /* United Light Blue */
+            --accent: #E81C2C; /* Alert Red */
+            --bg: #f4f7f6;
+            --text: #333;
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding: 0; }
+        
+        /* Header */
+        header { background: var(--primary); color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-size: 1.5rem; font-weight: bold; letter-spacing: 1px; }
+        .timer-box { background: rgba(255,255,255,0.1); padding: 0.5rem 1rem; border-radius: 4px; font-variant-numeric: tabular-nums; }
+        #timer { font-weight: bold; font-size: 1.2rem; color: #ffca28; }
+
+        /* Layout */
+        .container { max-width: 1200px; margin: 2rem auto; padding: 0 1rem; display: grid; grid-template-columns: 3fr 1fr; gap: 2rem; }
+        
+        /* Seat Grid */
+        .seat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; }
+        
+        /* Cards */
+        .card { background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); overflow: hidden; transition: transform 0.2s; border-top: 5px solid #ccc; }
+        .card:hover { transform: translateY(-3px); }
+        .card.premium { border-color: #4CAF50; }
+        .card.business { border-color: #2196F3; }
+        .card.first { border-color: #9C27B0; }
+
+        .card-header { padding: 1rem; background: #fafafa; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+        .seat-badge { background: #333; color: white; padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.8rem; font-weight: bold; }
+        
+        .card-body { padding: 1.5rem; }
+        .features { list-style: none; padding: 0; margin: 1rem 0; font-size: 0.85rem; color: #666; }
+        .features li { margin-bottom: 0.3rem; }
+        .features li i { color: var(--secondary); margin-right: 5px; }
+
+        .price-section { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 1rem; }
+        .price-label { font-size: 0.8rem; color: #888; display: block; }
+        .price-val { font-size: 1.4rem; font-weight: bold; color: var(--primary); }
+        
+        .bid-controls { margin-top: 1.5rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+        button { border: none; padding: 0.8rem; border-radius: 4px; cursor: pointer; font-weight: bold; transition: opacity 0.2s; }
+        button:hover { opacity: 0.9; }
+        .btn-bid { background: var(--secondary); color: white; }
+        .btn-buy { background: var(--accent); color: white; }
+        .btn-disabled { background: #ccc; cursor: not-allowed; }
+
+        /* Sidebar Activity Feed */
+        .sidebar { background: white; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); height: fit-content; }
+        .activity-list { list-style: none; padding: 0; max-height: 400px; overflow-y: auto; }
+        .activity-item { padding: 0.8rem 0; border-bottom: 1px solid #eee; font-size: 0.9rem; }
+        .activity-time { font-size: 0.75rem; color: #888; display: block; margin-bottom: 2px; }
+
+        /* User Info */
+        .user-panel { background: #e3f2fd; padding: 1rem; border-radius: 4px; margin-bottom: 1rem; border-left: 4px solid var(--secondary); }
+        
+        /* Modal */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; }
+        .modal-content { background: white; width: 90%; max-width: 400px; margin: 100px auto; padding: 2rem; border-radius: 8px; text-align: center; }
+        .input-group { margin: 1.5rem 0; }
+        .input-group input { padding: 0.8rem; width: 80%; border: 1px solid #ddd; border-radius: 4px; font-size: 1rem; }
+
+        @media (max-width: 768px) {
+            .container { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo"><i class="fas fa-plane"></i> UNITED AUCTION</div>
+    <div class="timer-box">
+        Auction Ends In: <span id="timer">Loading...</span>
+    </div>
+</header>
+
+<div class="container">
+    <main>
+        <div class="user-panel">
+            <strong>Logged in as:</strong> <span id="passenger-id">Guest</span>
+            <div style="font-size: 0.85rem; margin-top: 5px; color: #666;">
+                Your status: <span id="user-status">Browsing</span>
+            </div>
+        </div>
+
+        <div id="seat-grid" class="seat-grid">
+            </div>
+    </main>
+
+    <aside class="sidebar">
+        <h3><i class="fas fa-history"></i> Live Activity</h3>
+        <ul id="activity-list" class="activity-list">
+            </ul>
+    </aside>
+</div>
+
+<div id="bidModal" class="modal">
+    <div class="modal-content">
+        <h3>Place Bid</h3>
+        <p id="modal-seat-info"></p>
+        <div class="input-group">
+            <input type="number" id="bid-input" placeholder="Enter amount">
+        </div>
+        <p id="modal-min-bid" style="color: #666; font-size: 0.9rem;"></p>
+        <button onclick="submitBid()" class="btn-bid" style="width: 100%">Confirm Bid</button>
+        <button onclick="closeModal()" style="width: 100%; background: transparent; color: #666; margin-top: 0.5rem;">Cancel</button>
+    </div>
+</div>
+
+<script>
+    // Generate a random passenger ID for this session
+    const passengerId = 'PAX-' + Math.floor(Math.random() * 10000);
+    document.getElementById('passenger-id').innerText = passengerId;
+
+    let currentSeats = [];
+    let selectedSeatId = null;
+
+    // --- API Interactions ---
+
+    async function fetchState() {
+        try {
+            // Fetch Seats & Time
+            const seatRes = await fetch('/api/seats');
+            const seatData = await seatRes.json();
+            renderSeats(seatData.seats);
+            updateTimer(seatData.timeRemaining);
+
+            // Fetch Activities
+            const actRes = await fetch('/api/activities');
+            const actData = await actRes.json();
+            renderActivities(actData.activities);
+
+            // Check User Status (if they have a bid)
+            const userRes = await fetch(`/api/passenger/${passengerId}/bids`);
+            const userData = await userRes.json();
+            updateUserStatus(userData);
+
+        } catch (error) {
+            console.error('Error fetching data:', error);
+        }
+    }
+
+    // --- Rendering Logic ---
+
+    function renderSeats(seats) {
+        const grid = document.getElementById('seat-grid');
+        grid.innerHTML = '';
+        currentSeats = seats;
+
+        seats.forEach(seat => {
+            const isSold = seat.sold;
+            const featuresList = seat.features.map(f => `<li><i class="fas fa-check"></i> ${f}</li>`).join('');
+            
+            const card = document.createElement('div');
+            card.className = `card ${seat.type}`;
+            card.innerHTML = `
+                <div class="card-header">
+                    <span style="font-weight:bold">${seat.class}</span>
+                    <span class="seat-badge">${seat.seatNumber}</span>
+                </div>
+                <div class="card-body">
+                    <ul class="features">${featuresList}</ul>
+                    
+                    <div class="price-section">
+                        <div>
+                            <span class="price-label">Highest Bid</span>
+                            <span class="price-val" style="font-size: 1.1rem">$${seat.currentBid}</span>
+                        </div>
+                        <div style="text-align: right">
+                            <span class="price-label">Buy Now</span>
+                            <span class="price-val" style="color: ${isSold ? '#ccc' : 'var(--accent)'}">
+                                ${isSold ? 'SOLD' : '$' + seat.buyNowPrice}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="bid-controls">
+                        <button onclick="openBidModal(${seat.id})" class="btn-bid" ${isSold ? 'disabled' : ''}>
+                            ${isSold ? 'Closed' : 'Bid'}
+                        </button>
+                        <button onclick="buyNow(${seat.id})" class="btn-buy" ${isSold ? 'disabled' : ''}>
+                            ${isSold ? 'Sold' : 'Buy Now'}
+                        </button>
+                    </div>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+    }
+
+    function renderActivities(activities) {
+        const list = document.getElementById('activity-list');
+        list.innerHTML = activities.map(act => `
+            <li class="activity-item">
+                <span class="activity-time">${new Date(act.timestamp).toLocaleTimeString()}</span>
+                ${act.message}
+            </li>
+        `).join('');
+    }
+
+    function updateTimer(seconds) {
+        const minutes = Math.floor(seconds / 60);
+        const remSecs = Math.floor(seconds % 60);
+        document.getElementById('timer').innerText = 
+            `${minutes}:${remSecs < 10 ? '0' : ''}${remSecs}`;
+    }
+
+    function updateUserStatus(data) {
+        const statusSpan = document.getElementById('user-status');
+        if (data.hasPurchased) {
+            statusSpan.innerHTML = `<span style="color:green; font-weight:bold">Seat Purchased!</span>`;
+        } else if (data.bid) {
+            const color = data.bid.status === 'leading' ? 'green' : 'red';
+            statusSpan.innerHTML = `<span style="color:${color}; font-weight:bold">
+                ${data.bid.status.toUpperCase()} on ${data.bid.seat.seatNumber} ($${data.bid.amount})
+            </span>`;
+        } else {
+            statusSpan.innerText = "No active bids";
+        }
+    }
+
+    // --- Actions ---
+
+    function openBidModal(seatId) {
+        selectedSeatId = seatId;
+        const seat = currentSeats.find(s => s.id === seatId);
+        document.getElementById('modal-seat-info').innerText = `Bidding on ${seat.class} (${seat.seatNumber})`;
+        document.getElementById('modal-min-bid').innerText = `Min bid required: $${seat.currentBid + 10}`;
+        document.getElementById('bidModal').style.display = 'block';
+    }
+
+    function closeModal() {
+        document.getElementById('bidModal').style.display = 'none';
+    }
+
+    async function submitBid() {
+        const amount = parseInt(document.getElementById('bid-input').value);
+        if (!amount) return;
+
+        const res = await fetch('/api/bid', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                passengerId: passengerId,
+                seatId: selectedSeatId,
+                bidAmount: amount
+            })
+        });
+
+        const data = await res.json();
+        if (data.error) {
+            alert(data.error);
+        } else {
+            closeModal();
+            fetchState(); // Refresh immediately
+        }
+    }
+
+    async function buyNow(seatId) {
+        if(!confirm("Are you sure you want to buy this seat at the current price?")) return;
+
+        const res = await fetch('/api/buy', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                passengerId: passengerId,
+                seatId: seatId
+            })
+        });
+
+        const data = await res.json();
+        if (data.error) {
+            alert(data.error);
+        } else {
+            alert(data.message);
+            fetchState();
+        }
+    }
+
+    // --- Initialization ---
+    // Poll every 1 second
+    setInterval(fetchState, 1000);
+    fetchState(); // Initial load
+
+</script>
+</body>
+</html>
